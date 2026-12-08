@@ -1,0 +1,8 @@
+# Baseline de violações de arquitetura (ADR-0033) — uma por linha:
+#   relpath|qualname|RULE
+# Regenerar: python manage.py generate_architecture_baseline
+# Nunca regerar para esconder violação nova — o diff deste arquivo é
+# revisado em PR; cada linha é uma dívida a pagar.
+accounts/views.py|CustomTokenObtainPairView|ARCH001
+analytics/views.py|DeleteGateBatchView.post|ARCH003
+analytics/views.py|UpdateGateView.perform_destroy|ARCH003

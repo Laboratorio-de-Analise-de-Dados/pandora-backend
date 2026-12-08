@@ -62,25 +62,29 @@ bash scripts/gates.sh               # warnings: coverage do diff, xenon, segredo
   precisa de Django na máquina). O Dockerfile roda
   `makemigrations --check` — build falha se model mudou sem migration.
 
-## Arquitetura (3 apps + utils)
+## Arquitetura — mapa de módulos
 
-```
-accounts/     Auth JWT, usuários, organizações, RBAC (Membership/Role), convites
-fcs_parser/   Upload chunked, parsing FCS, FileData, Parquet, subsamples
-analytics/    Gates, estatísticas, density/heatmap, escopo de propagação
-utils/        Pacote compartilhado na raiz (density, validators, mixins)
-pandora/    Projeto Django (settings, urls raiz, wsgi/asgi)
-```
+Cada app tem seu `AGENTS.md` com modelo de domínio, convenções
+específicas e dívidas do módulo — carregado sob demanda quando você toca
+arquivos daquele diretório:
 
-- Lógica de negócio → `fcs_parser/services/` e `analytics/` (nunca na view).
+| Diretório | Escopo | Detalhe |
+|---|---|---|
+| `accounts/` | Auth JWT, usuários, organizações, RBAC (Membership/Role), convites, SSO | [accounts/AGENTS.md](accounts/AGENTS.md) |
+| `fcs_parser/` | Upload chunked, parsing FCS, FileData/Parquet/ZIP, subsamples, storage | [fcs_parser/AGENTS.md](fcs_parser/AGENTS.md) |
+| `analytics/` | Gates, estatísticas, density/heatmap, propagação, rotas `/internal/` | [analytics/AGENTS.md](analytics/AGENTS.md) |
+| `utils/` | Pacote compartilhado (density, internal_auth, validators, mixins) | [utils/AGENTS.md](utils/AGENTS.md) |
+| `core/` | Checks de arquitetura AST + baseline + relatório (ADR-0033) | — |
+| `pandora/` | Projeto Django (settings, urls raiz, wsgi/asgi) | — |
+
+- Lógica de negócio → `services/` do app (nunca na view).
 - **Validação de payload em serializer**, não inline na view (ADR-0009).
   `inline_serializer` do drf-spectacular é só documentação — não valida.
-- Permissão explícita: `IsAuthenticated` + escopo centralizado em
-  `fcs_parser/permissions.py` — leitura via `experiments_visible_to(user)`,
-  escrita via `can_edit_experiment` / `can_move_experiment`.
-- Storage em camadas: **ZIP é a fonte da verdade** (L0); .fcs extraído é
-  efêmero; Parquet é cache regenerável (L2); cache quente é `FileBasedCache`
-  em disco, não Redis (ADR-0004).
+- Permissão explícita + queryset **escopada** (ADR-0014) — as funções de
+  escopo do repo vivem em `fcs_parser/permissions.py`.
+- Dívidas conhecidas de cada módulo moram no AGENTS.md dele (não usar
+  como precedente); a lista completa em `pandora-docs/prd/README.md` →
+  "Dívidas registradas".
 
 ## Convenções — respeitar o framework
 
@@ -155,15 +159,6 @@ main, 📦 Entregue; 🚀 Em produção só depois de release deployada.
 - ADR aceito **nunca** é editado: decisão nova = ADR novo com
   `Substitui ADR-XXXX`.
 - Endpoints novos: documentar com `@extend_schema` (drf-spectacular).
-
-## Dívidas conhecidas (não usar como precedente)
-
-- Validação manual de campo restante em `FileSubsampleView` — migrar para
-  serializer quando tocar (ADR-0009).
-- Processamento pesado roda na request; se passar a doer (timeout de
-  upload/parse grande), a conversa é ADR novo, não workaround em view.
-- A lista completa vive em `pandora-docs/prd/README.md` → "Dívidas
-  registradas".
 
 ## Relação com o front
 

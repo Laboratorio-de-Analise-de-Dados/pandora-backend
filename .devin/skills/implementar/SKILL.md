@@ -104,6 +104,10 @@ bash scripts/gates.sh        # warnings: coverage do diff, xenon, segredos
 
 ## 6. Fechamento — .scratch/ marca o dia a dia, Trello só os marcos
 
+- **Log de sessão** (experimento BE-52): ao fim da tarefa, registre uma
+  linha em `docs/agent-metrics/sessions.md` com o `TEMPLATE.md` — tipo,
+  apps tocados, CTX ao fim, gates falhados. Alimenta o veredito 5+5
+  que decide se juvia/front replicam os AGENTS.md modulares.
 - Marque as tasks feitas no `.scratch/tasks-<slug>.md` local (o arquivo
   é seu caderno de execução — MCP não precisa ser chamado a cada task).
 - **Marcos Trello** (única vez que o MCP entra): assumir → 🔨 Em
