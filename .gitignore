@@ -11,3 +11,8 @@ db.sqlite3
 
 # artefatos locais do pipeline de spec (tasks, previews — nunca commita)
 .scratch/
+
+# artefatos dos quality gates (BE-51)
+.coverage
+coverage.xml
+htmlcov/

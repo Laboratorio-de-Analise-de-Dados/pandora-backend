@@ -48,22 +48,34 @@ esta skill é o checklist de execução por cima dele.
 5. Mexeu em permissão, migration, gate/estatística ou contrato de API →
    o teste de regressão faz parte da entrega, não é opcional.
 
-## 3. Security gates — checar antes de abrir PR
+## 3. Quality gates — rodar antes de abrir PR
 
-- [ ] Todo lookup passa por queryset escopada —
-      `get_object_or_404(experiments_visible_to(user), id=...)`.
-      `Model.objects.get(id=...)` cru = IDOR + 500 em vez de 404.
-- [ ] `permission_classes` explícita em toda view nova +
-      `can_edit_experiment`/`can_move_experiment` para escrita.
+As regras verificáveis viram gates executáveis (ADR-0033):
+
+```bash
+python manage.py check --tag architecture   # AST: permission_classes,
+                                            # objects.get cru, .delete()
+bash scripts/gates.sh                       # warnings: coverage do diff
+                                            # >=80%, xenon <=B, segredos
+```
+
+O check AST **falha** em violação nova — a dívida legada fica congelada
+em `core/architecture_baseline.txt`. Regerar baseline
+(`manage.py generate_architecture_baseline`) só para congelar dívida já
+revisada — nunca para esconder violação nova. `gates.sh` só reporta.
+
+O que fica de julgamento (não coberto por gate):
+
+- [ ] Queryset escopada **semântica** — o AST pega `.objects.get` cru;
+      `filter`/`get_object_or_404` com queryset errado ainda passa.
+- [ ] `can_edit_experiment`/`can_move_experiment` para escrita.
 - [ ] Validação de payload em **serializer**, nunca inline na view
       (ADR-0009); `inline_serializer` do spectacular é só doc.
-- [ ] **A API nunca deleta** — soft delete `active=false` (ADR-0001/0005).
 - [ ] Invariante no banco (`UniqueConstraint`/`CheckConstraint` em
       `Meta.constraints`); `IntegrityError` na borda vira 400.
 - [ ] Erro de domínio → `serializers.ValidationError`/`Response` 4xx;
       exceção não tratada nunca é resposta (o erro 500 em HTML que o
       usuário vê é sempre dívida).
-- [ ] Nenhum segredo hardcoded (`SECRET_KEY`, senhas, SMTP vêm de env).
 - [ ] Endpoint novo documentado com `@extend_schema`.
 
 ## 4. Banco de dados — expand-contract
@@ -84,7 +96,8 @@ esta skill é o checklist de execução por cima dele.
 ```bash
 python manage.py test        # suíte — DATABASE_HOST=localhost c/ compose
 black <arquivos tocados>     # formatter oficial
-python manage.py check       # sanity
+python manage.py check       # sanity + gates AST (tag architecture)
+bash scripts/gates.sh        # warnings: coverage do diff, xenon, segredos
 ```
 
 ## 6. Fechamento — .scratch/ marca o dia a dia, Trello só os marcos

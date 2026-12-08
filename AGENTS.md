@@ -27,7 +27,9 @@ python manage.py runserver
 python manage.py test               # precisa do Postgres (ArrayField);
                                     # com compose: DATABASE_HOST=localhost
 black <arquivos tocados>            # formatter oficial
-python manage.py check              # sanity check do Django
+python manage.py check              # sanity + gates AST (tag `architecture`,
+                                    # ADR-0033 — falha em violação nova)
+bash scripts/gates.sh               # warnings: coverage do diff, xenon, segredos
 ```
 
 - **Sem Celery/Redis** — removidos. Processamento pesado é síncrono, na

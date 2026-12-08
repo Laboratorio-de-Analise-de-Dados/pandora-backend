@@ -38,6 +38,8 @@ jobs:
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -52,4 +54,14 @@ jobs:
         run: python manage.py check
 
       - name: Testes
-        run: python manage.py test --noinput
+        run: |
+          coverage run manage.py test --noinput
+          coverage xml
+
+      # Gates (BE-51/ADR-0033): o check AST quebra o CI; scripts/gates.sh
+      # é warning-only — reporta coverage do diff, xenon e segredos sem
+      # falhar o job (promoção a fail é decisão manual).
+      - name: Gates
+        run: |
+          python manage.py check --tag architecture
+          bash scripts/gates.sh
