@@ -7,9 +7,10 @@
 # Gates:
 #   1. coverage do diff >= 80% (diff-cover sobre coverage.xml; considera
 #      commits da branch — rode após commitar para ver o diff real)
-#   2. complexidade <= B nos arquivos .py alterados (xenon/radon;
-#      merge-base → worktree, inclui mudanças não commitadas)
-#   3. scan de segredos nas linhas adicionadas pelo diff (idem)
+#   2. complexidade <= B (CC <= 10) apenas nas funções/métodos tocados
+#      pelo diff (radon; merge-base → worktree, inclui mudanças locais)
+#   3. scan de segredos nas linhas adicionadas pelo diff com arquivo:linha
+#      reais (idem)
 #
 # Uso:
 #   scripts/gates.sh                        # usa coverage.xml se existir
@@ -29,13 +30,19 @@ warn() {
 
 BASE_REF="${GATES_BASE_REF:-}"
 if [ -z "$BASE_REF" ]; then
-    for candidate in origin/main main; do
+    CANDIDATES=()
+    [ -n "${GITHUB_BASE_REF:-}" ] && CANDIDATES+=("origin/${GITHUB_BASE_REF}")
+    CANDIDATES+=(origin/main main)
+    for candidate in "${CANDIDATES[@]}"; do
         if git rev-parse --verify --quiet "$candidate" >/dev/null 2>&1; then
             BASE_REF="$candidate"
             break
         fi
     done
 fi
+
+PYTHON_BIN="python3"
+command -v python >/dev/null 2>&1 && PYTHON_BIN="python"
 
 MERGE_BASE=""
 CHANGED_PY=""
@@ -65,10 +72,71 @@ elif [ ! -f coverage.xml ]; then
 fi
 
 echo ""
-echo "=== Gate 2/3: complexidade (xenon <= B) nos arquivos alterados ==="
+echo "=== Gate 2/3: complexidade (CC <= 10 / grade B) nas funções alteradas ==="
 if [ -n "$CHANGED_PY" ]; then
-    # xenon: CC <= 10 (grade B) por função nos arquivos tocados pelo diff.
-    if ! echo "$CHANGED_PY" | PYTHONWARNINGS=ignore xargs xenon --max-absolute B --max-modules B --max-average A; then
+    # Mede apenas funções/métodos cujas linhas tocam o diff (evita falso
+    # positivo de funções legadas intocadas em arquivos grandes).
+    if ! "$PYTHON_BIN" - "$MERGE_BASE" <<'PY'
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+from radon.complexity import cc_rank, cc_visit
+
+merge_base = sys.argv[1]
+diff = subprocess.check_output(
+    ["git", "diff", "-U0", merge_base, "--", "*.py"],
+    text=True,
+    errors="replace",
+)
+
+changed_lines = defaultdict(set)
+current_file = None
+hunk_re = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+
+for line in diff.splitlines():
+    if line.startswith("+++ b/"):
+        current_file = line[6:]
+    elif line.startswith("@@ ") and current_file:
+        m = hunk_re.match(line)
+        if m:
+            start = int(m.group(1))
+            count = int(m.group(2)) if m.group(2) is not None else 1
+            if count > 0:
+                changed_lines[current_file].update(range(start, start + count))
+
+hits = []
+for relpath, lines in sorted(changed_lines.items()):
+    path = Path(relpath)
+    if not path.is_file():
+        continue
+    try:
+        blocks = cc_visit(path.read_text(encoding="utf-8"))
+    except SyntaxError:
+        continue
+    for block in blocks:
+        if getattr(block, "letter", "") not in ("F", "M"):
+            continue
+        if not any(ln in lines for ln in range(block.lineno, block.endline + 1)):
+            continue
+        if block.complexity > 10:
+            qualname = (
+                f"{block.classname}.{block.name}"
+                if getattr(block, "classname", None)
+                else block.name
+            )
+            hits.append(
+                f"{relpath}:{block.lineno} {qualname} — "
+                f"CC={block.complexity} (grade {cc_rank(block.complexity)} > B)"
+            )
+
+if hits:
+    print("\n".join(hits))
+    sys.exit(1)
+print("nenhuma função alterada acima de grade B (CC <= 10)")
+PY
+    then
         warn "função(ões) alterada(s) com complexidade acima de B"
     fi
 else
@@ -78,21 +146,60 @@ fi
 echo ""
 echo "=== Gate 3/3: scan de segredos no diff ==="
 if [ -n "$MERGE_BASE" ]; then
-    # Linhas adicionadas pelo diff (exceto headers de arquivo).
-    ADDED=$(git diff -U0 "$MERGE_BASE" 2>/dev/null | grep -E '^\+' | grep -vE '^\+\+\+')
-    SECRET_HITS=$(echo "$ADDED" | grep -nEi \
-        -e 'AKIA[0-9A-Z]{16}' \
-        -e 'BEGIN [A-Z ]*PRIVATE KEY' \
-        -e '(secret|password|passwd|api_?key|access_?key|auth_?token|token)[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"']{8,}["'"'"']' \
-        -e 'xox[baprs]-[0-9A-Za-z-]+' \
-        -e 'gh[pousr]_[0-9A-Za-z]{20,}' \
-        -e 'sk-[0-9A-Za-z]{20,}' \
-        -e 'eyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}')
-    if [ -n "$SECRET_HITS" ]; then
-        echo "$SECRET_HITS"
+    if ! "$PYTHON_BIN" - "$MERGE_BASE" <<'PY'
+import re
+import subprocess
+import sys
+
+merge_base = sys.argv[1]
+diff = subprocess.check_output(
+    ["git", "diff", "-U0", merge_base],
+    text=True,
+    errors="replace",
+)
+
+patterns = [
+    re.compile(p, re.IGNORECASE)
+    for p in (
+        r"AKIA[0-9A-Z]{16}",
+        r"BEGIN [A-Z ]*PRIVATE KEY",
+        r"""(secret|password|passwd|api_?key|access_?key|auth_?token|token)\s*[:=]\s*['"][^'"]{8,}['"]""",
+        r"xox[baprs]-[0-9A-Za-z-]+",
+        r"gh[pousr]_[0-9A-Za-z]{20,}",
+        r"sk-[0-9A-Za-z]{20,}",
+        r"eyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}",
+    )
+]
+
+hunk_re = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+current_file = None
+lineno = 0
+hits = []
+
+for line in diff.splitlines():
+    if line.startswith("+++ b/"):
+        current_file = line[6:]
+    elif line.startswith("+++ /dev/null"):
+        current_file = None
+    elif line.startswith("@@ "):
+        m = hunk_re.match(line)
+        lineno = int(m.group(1)) if m else 0
+    elif line.startswith("+") and not line.startswith("+++") and current_file:
+        text = line[1:]
+        if any(p.search(text) for p in patterns):
+            snippet = text.strip()
+            if len(snippet) > 120:
+                snippet = snippet[:117] + "..."
+            hits.append(f"{current_file}:{lineno}: {snippet}")
+        lineno += 1
+
+if hits:
+    print("\n".join(hits))
+    sys.exit(1)
+print("nenhum padrão de segredo encontrado")
+PY
+    then
         warn "padrão(ões) de segredo no diff — confira se não é credencial real"
-    else
-        echo "nenhum padrão de segredo encontrado"
     fi
 fi
 

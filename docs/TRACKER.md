@@ -20,6 +20,7 @@ ou alinhe com o responsável.
 
 | Feature | Área afetada | Branch | Sessão | Desde |
 |---|---|---|---|---|
+| BE-51 quality gates executáveis (card 5BCWdh6f) | `core/` (novo app: checks AST + baseline), `scripts/gates.sh`, `requirements.txt`, `.github/workflows/ci.yml`, `.devin/skills/implementar/`, `AGENTS.md` | `docs/adr-0033-quality-gates` | devin | 2026-12-08 |
 | BE-27 fila de jobs pro Juvia (card #9) | ✅ concluído — mergeado (PR #130), deploy v0.7.0 | — | — | — |
 | BE-26 marcação de controles por amostra (card #65) | ✅ concluído — mergeado (PR #130), deploy v0.7.0 | — | — | — |
 | Dívida #112 paths relativos ao MEDIA_ROOT | ✅ concluído — mergeado (PR #130; backport PR #132 já em v0.6.0), deploy v0.7.0 | — | — | — |

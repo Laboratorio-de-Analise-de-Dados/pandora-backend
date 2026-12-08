@@ -29,6 +29,7 @@ python manage.py test               # precisa do Postgres (ArrayField);
 black <arquivos tocados>            # formatter oficial
 python manage.py check              # sanity + gates AST (tag `architecture`,
                                     # ADR-0033 — falha em violação nova)
+python manage.py architecture_report  # relatório HTML das violações
 bash scripts/gates.sh               # warnings: coverage do diff, xenon, segredos
 ```
 

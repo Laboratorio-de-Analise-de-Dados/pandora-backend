@@ -63,6 +63,8 @@ O check AST **falha** em violação nova — a dívida legada fica congelada
 em `core/architecture_baseline.txt`. Regerar baseline
 (`manage.py generate_architecture_baseline`) só para congelar dívida já
 revisada — nunca para esconder violação nova. `gates.sh` só reporta.
+Erro do check traz hint pra `manage.py architecture_report` (relatório
+HTML com arquivo:linha + trecho de código de cada violação).
 
 O que fica de julgamento (não coberto por gate):
 

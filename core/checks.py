@@ -21,7 +21,7 @@ from pathlib import Path
 
 from django.apps import apps
 from django.conf import settings
-from django.core.checks import Error, register
+from django.core.checks import Error, Warning, register
 
 TAG = "architecture"
 
@@ -67,6 +67,7 @@ class Violation:
         check_id, rule_msg = RULES[self.rule]
         return Error(
             f"{self.path}:{self.lineno} {self.qualname}: {rule_msg}",
+            hint="Detalhes: `python manage.py architecture_report` gera relatório HTML.",
             obj=self.rule,
             id=check_id,
         )
@@ -86,6 +87,11 @@ def _base_name(base):
     return ""
 
 
+def _decorator_name(dec):
+    target = dec.func if isinstance(dec, ast.Call) else dec
+    return _base_name(target)
+
+
 def _declares_permission(cls):
     for stmt in cls.body:
         if isinstance(stmt, (ast.Assign, ast.AnnAssign)):
@@ -102,7 +108,7 @@ def _is_view(cls, classes, seen=None):
     seen = seen or set()
     for base in cls.bases:
         name = _base_name(base)
-        if name.endswith("View") or name in TRUSTED_PERMISSION_BASES:
+        if name.endswith(("View", "ViewSet")) or name in TRUSTED_PERMISSION_BASES:
             return True
         if name in classes and name not in seen:
             seen.add(name)
@@ -166,6 +172,10 @@ class _Scanner(ast.NodeVisitor):
 
     def _visit_function(self, node):
         self.scope.append(node.name)
+        if self.is_view_file:
+            decs = {_decorator_name(d) for d in node.decorator_list}
+            if "api_view" in decs and "permission_classes" not in decs:
+                self.calls.append(("ARCH001", self.qualname, node.lineno))
         self.generic_visit(node)
         self.scope.pop()
 
@@ -263,7 +273,32 @@ def filter_baseline(violations, baseline):
     return new_violations
 
 
+def find_stale_baseline(violations, baseline):
+    remaining = Counter(baseline)
+    for violation in violations:
+        if remaining.get(violation.key, 0):
+            remaining[violation.key] -= 1
+    return sorted((key, count) for key, count in remaining.items() if count > 0)
+
+
+def stale_baseline_warnings(stale_entries):
+    return [
+        Warning(
+            f"entrada obsoleta no baseline: {key} ({count}x) — dívida já paga",
+            hint="Regere o baseline com `python manage.py generate_architecture_baseline` para travar o ganho.",
+            obj="BASELINE",
+            id="core.W001",
+        )
+        for key, count in stale_entries
+    ]
+
+
 @register(TAG)
 def architecture_checks(app_configs, **kwargs):
-    new_violations = filter_baseline(scan_codebase(), load_baseline())
-    return [v.check_error() for v in new_violations]
+    violations = scan_codebase()
+    baseline = load_baseline()
+    new_violations = filter_baseline(violations, baseline)
+    stale_entries = find_stale_baseline(violations, baseline)
+    return [v.check_error() for v in new_violations] + stale_baseline_warnings(
+        stale_entries
+    )

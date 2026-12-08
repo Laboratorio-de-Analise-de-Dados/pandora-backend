@@ -16,3 +16,4 @@ db.sqlite3
 .coverage
 coverage.xml
 htmlcov/
+architecture_report.html

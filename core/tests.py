@@ -14,6 +14,7 @@ from django.core.management import call_command
 from django.test import SimpleTestCase
 
 from core import checks as arch
+from core import report
 
 
 class ScanFileTests(SimpleTestCase):
@@ -70,6 +71,55 @@ class ScanFileTests(SimpleTestCase):
             class InternalJobClaimView(InternalServiceView):
                 def post(self, request):
                     pass
+            """
+        )
+        self.assertEqual(violations, [])
+
+    def test_viewset_sem_permission_classes_falha(self):
+        violations = self.scan(
+            """
+            from rest_framework.viewsets import ModelViewSet
+
+            class ItemViewSet(ModelViewSet):
+                queryset = Item.objects.all()
+            """
+        )
+        self.assertEqual(self.rules(violations), ["ARCH001"])
+        self.assertEqual(violations[0].qualname, "ItemViewSet")
+
+    def test_viewset_com_permission_classes_passa(self):
+        violations = self.scan(
+            """
+            from rest_framework.viewsets import GenericViewSet
+
+            class ItemViewSet(GenericViewSet):
+                permission_classes = [IsAuthenticated]
+            """
+        )
+        self.assertEqual(violations, [])
+
+    def test_api_view_sem_permission_classes_falha(self):
+        violations = self.scan(
+            """
+            from rest_framework.decorators import api_view
+
+            @api_view(["GET"])
+            def health_custom(request):
+                return Response({})
+            """
+        )
+        self.assertEqual(self.rules(violations), ["ARCH001"])
+        self.assertEqual(violations[0].qualname, "health_custom")
+
+    def test_api_view_com_permission_classes_passa(self):
+        violations = self.scan(
+            """
+            from rest_framework.decorators import api_view, permission_classes
+
+            @api_view(["GET"])
+            @permission_classes([IsAuthenticated])
+            def health_custom(request):
+                return Response({})
             """
         )
         self.assertEqual(violations, [])
@@ -195,8 +245,67 @@ class BaselineTests(SimpleTestCase):
         remaining = arch.filter_baseline(violations, baseline)
         self.assertEqual(self._rules(remaining), ["ARCH001", "ARCH003"])
 
+    def test_baseline_obsoleta_reportada(self):
+        violations = self.scan(
+            """
+            class CleanView(APIView):
+                permission_classes = [IsAuthenticated]
+            """
+        )
+        baseline = Counter(
+            {
+                "analytics/views.py|OldView.delete|ARCH003": 1,
+                "accounts/views.py|LegacyView|ARCH001": 2,
+            }
+        )
+        stale = arch.find_stale_baseline(violations, baseline)
+        self.assertEqual(
+            stale,
+            [
+                ("accounts/views.py|LegacyView|ARCH001", 2),
+                ("analytics/views.py|OldView.delete|ARCH003", 1),
+            ],
+        )
+
+    def test_baseline_obsoleta_gera_warning_no_check(self):
+        warnings = arch.stale_baseline_warnings(
+            [("analytics/views.py|OldView.delete|ARCH003", 1)]
+        )
+        self.assertEqual(len(warnings), 1)
+        self.assertEqual(warnings[0].id, "core.W001")
+        self.assertIn("analytics/views.py|OldView.delete|ARCH003", warnings[0].msg)
+
     def _rules(self, violations):
         return sorted(v.rule for v in violations)
+
+
+class ReportTests(SimpleTestCase):
+    def test_render_html_marca_status_regra_e_snippet(self):
+        row = report.Row(
+            rule="ARCH003",
+            path="analytics/views.py",
+            qualname="Foo.post",
+            lineno=10,
+            status="nova",
+            snippet="x.delete()",
+            rule_msg="não deleta",
+        )
+        doc = report.render_html([row])
+        self.assertIn("ARCH003", doc)
+        self.assertIn("nova", doc)
+        self.assertIn("Foo.post", doc)
+        self.assertIn("x.delete()", doc)
+
+    def test_command_gera_html_com_divida_congelada(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "report.html"
+            call_command("architecture_report", output=str(out))
+            content = out.read_text()
+        # base real: 3 violações congeladas, nenhuma nova
+        self.assertIn("congelada", content)
+        self.assertIn("ARCH001", content)
+        self.assertIn("ARCH003", content)
+        self.assertIn("Nenhuma", content)  # seção de novas vazia
 
 
 class CodebaseScanTests(SimpleTestCase):
