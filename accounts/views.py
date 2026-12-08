@@ -72,6 +72,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
+    permission_classes = []
     serializer_class = CustomTokenObtainPairSerializer
 
     def post(self, request, *args, **kwargs):

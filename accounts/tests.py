@@ -906,3 +906,11 @@ class PasswordUpdateTests(APITestCase):
         self.assertEqual(res.status_code, 200)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("nova-senha-1"))
+
+
+class CustomTokenObtainPairViewTests(SimpleTestCase):
+    def test_permission_classes_declared_on_the_class(self):
+        from accounts.views import CustomTokenObtainPairView
+
+        self.assertIn("permission_classes", CustomTokenObtainPairView.__dict__)
+        self.assertEqual(CustomTokenObtainPairView.permission_classes, [])
