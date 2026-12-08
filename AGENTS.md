@@ -115,6 +115,11 @@ pandora/    Projeto Django (settings, urls raiz, wsgi/asgi)
 - **Nunca trabalhe direto na `main`** — ao receber um pedido de mudança,
   primeiro `git checkout main && git pull` e crie uma branch
   (`feat/*`, `fix/*`, `refactor/*`, `docs/*`). Commit só na branch.
+- **Commits e pushes são do humano** — o agente escreve/edita e
+  apresenta; quem commita é o Paulo — o commit é a assinatura de que o
+  conteúdo foi revisado.
+- **Aprovação nunca é implícita** — "vou revisar" é pendência aberta;
+  efeitos externos (cards Trello, PRs, comentários) só com OK explícito.
 
 ## Sessões paralelas
 

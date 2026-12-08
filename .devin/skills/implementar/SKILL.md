@@ -28,7 +28,8 @@ esta skill é o checklist de execução por cima dele.
   `pandora-docs/adr/backend/`). Leia antes de tocar código — o contrato
   está no PRD, o porquê está no ADR.
 - **`docs/TRACKER.md`**: frente ativa na mesma área de arquivos =
-  conflito — alinhe ou pegue outra. Registre sua linha no mesmo commit.
+  conflito — alinhe ou pegue outra. Registre sua linha — entra no
+  commit do humano (agente não commita nem faz push).
 - **Par front/back**: se o PRD declara par FE-XX, confira o estado do
   irmão antes de fechar contrato de API.
 - **Branch**: `git checkout main && git pull` → `git checkout -b

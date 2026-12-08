@@ -69,9 +69,9 @@ O problema concreto, com o comportamento observado hoje.
 3. Consultar `../pandora-docs/prd/BE-20-checkpoints-de-analise.md` como
    referência de tom e nível de detalhe.
 4. Adicionar linha na tabela de `../pandora-docs/prd/README.md`.
-5. **PRD commita direto na `main` do `pandora-docs`** (repo de docs é trunk
-   puro, sem branch/PR); o código continua no PR deste repo, que referencia
-   o PRD por nome.
+5. PRD fica pronto em `../pandora-docs/prd/` para o **humano commitar**
+   na `main` (trunk puro — o commit é a assinatura da revisão); o código
+   continua no PR deste repo, que referencia o PRD por nome.
 
 ## ADR — procedimento
 
