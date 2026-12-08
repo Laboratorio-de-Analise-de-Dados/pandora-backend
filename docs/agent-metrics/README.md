@@ -26,6 +26,7 @@ modularização.
 | Indicador | Fonte |
 |---|---|
 | Contexto usado ao fim da tarefa | % reportado pelo agente no log |
+| Tamanho das regras always-on | `wc -l AGENTS.md` — baseline 164 linhas (main pré-BE-52) → 167 pós-refactor (+3: mapa de módulos); detalhe de domínio saiu, o volume sempre-on não cresceu |
 | Violações de gate/CI por PR | output do `check --tag architecture`, `gates.sh`, CI |
 | Ciclos de review sobre convenção | comentários de review pedindo ajuste em regra já documentada |
 | Redescoberta | exploração (grep/leitura) antes do primeiro edit, por transcript |

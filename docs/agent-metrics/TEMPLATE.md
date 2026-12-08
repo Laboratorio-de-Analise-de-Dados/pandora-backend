@@ -10,6 +10,9 @@ bloco de detalhe se algo relevante aconteceu). Retroativo pode marcar
 |---|---|---|---|---|---|---|---|
 | AAAA-MM-DD | BE-XX slug (#PR) | feature/fix/refactor/docs/security | lista de diretórios | ~NN% ou 🟢🟡🔴 | AST:N gates:N CI:N | N | baixa/média/alta |
 
+Indicador 1 também cobre o **tamanho das regras always-on** — anotado no
+`README.md` (mudou só quando a raiz muda; não vai na linha da sessão).
+
 ## Campos
 
 - **Tipo** — classe da tarefa (usado pra parear baseline × depois).
