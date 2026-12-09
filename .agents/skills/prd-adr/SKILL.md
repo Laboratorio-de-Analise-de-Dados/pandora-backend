@@ -2,11 +2,7 @@
 name: prd-adr
 description: Criar PRD (pandora-docs/prd/BE-XX) ou ADR (docs/adr/XXXX local, sensíveis em pandora-docs/adr/backend/) seguindo as convenções do backend
 argument-hint: "[prd|adr] <tema da entrega ou decisão>"
-allowed-tools:
-  - read
-  - edit
-  - grep
-  - glob
+---
 ---
 
 Documentar uma entrega (PRD) ou uma decisão arquitetural (ADR) neste repo.

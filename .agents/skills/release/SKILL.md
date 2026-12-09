@@ -2,11 +2,6 @@
 name: release
 description: Criar uma GitHub Release (tag + notas) e acompanhar o pipeline de deploy — usar quando o usuário pedir "nova versão", "criar release" ou "fazer deploy"
 argument-hint: "[patch|minor|major ou versão exata, ex.: v1.2.0]"
-allowed-tools:
-  - exec
-  - read
-  - grep
-  - glob
 ---
 
 Publicar uma release deste repo (backend) e conduzir o deploy.
@@ -98,11 +93,11 @@ Alternativa: o usuário aprova na UI (Actions → run → Review deployments).
 - Versões são **independentes** (`v*` em cada repo).
 - Se a release muda contrato de API (endpoint novo/removido), a release do
   **backend vai antes**; avisar o usuário para rodar a release do front
-  depois (a skill equivalente existe em `pandora-front/.devin/skills/`).
+  depois (a skill `release` equivalente existe no repo pandora-front).
 
 ## Passo 7 — atualizar o board
 
 Deploy verificado = os cards das features que entraram na release vão
 para 🚀 Em produção, com comentário citando a tag. O que está mergeado
 mas ainda não saiu em release permanece em 📦 Entregue. Convenções do
-board na skill `/trello-board`.
+board na skill `task-tracking`.

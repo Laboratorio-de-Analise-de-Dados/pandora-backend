@@ -20,7 +20,7 @@ ou alinhe com o responsável.
 
 | Feature | Área afetada | Branch | Sessão | Desde |
 |---|---|---|---|---|
-| BE-51 quality gates executáveis (card 5BCWdh6f) | `core/` (novo app: checks AST + baseline), `scripts/gates.sh`, `requirements.txt`, `.github/workflows/ci.yml`, `.devin/skills/implementar/`, `AGENTS.md` | `refactor/agent-readiness` | devin | 2026-12-08 |
+| BE-51 quality gates executáveis (card 5BCWdh6f) | `core/` (novo app: checks AST + baseline), `scripts/gates.sh`, `requirements.txt`, `.github/workflows/ci.yml`, `.agents/skills/`, `AGENTS.md` | `refactor/agent-readiness` | devin | 2026-12-08 |
 | BE-52 AGENTS.md modulares por app (card qXM5jT1M) | `AGENTS.md` raiz (emagrece + mapa), `accounts/AGENTS.md`, `fcs_parser/AGENTS.md`, `analytics/AGENTS.md`, `utils/AGENTS.md`, `docs/agent-metrics/` (novo), `docs/TRACKER.md` — mesma branch do BE-51 | `refactor/agent-readiness` | devin | 2026-12-08 |
 | BE-53 zerar baseline AST (card HnxB2OVB) | `accounts/views.py`, `accounts/serializers.py`, `analytics/views.py`, `analytics/services/gates.py` (novo), `core/architecture_baseline.txt`, `accounts/AGENTS.md`, `analytics/AGENTS.md`, `fcs_parser/AGENTS.md`, `accounts/tests.py`, `analytics/tests.py` | `refactor/agent-readiness` — mesmo PR do BE-51/52 | devin | 2026-12-08 |
 | BE-27 fila de jobs pro Juvia (card #9) | ✅ concluído — mergeado (PR #130), deploy v0.7.0 | — | — | — |

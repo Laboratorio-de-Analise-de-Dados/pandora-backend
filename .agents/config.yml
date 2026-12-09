@@ -1,0 +1,46 @@
+# .agents/config.yml — manifest of this repo for the agent-setup kit.
+# Everything that varies lives here; the kit renders skills/docs from it.
+# Private metadata (internal board IDs, private URLs) lives in the
+# private manifest pointed by tracking.private_config — never inline:
+# this repo is public.
+
+kit:
+  version: "1"
+  repo: "../agents-setup"
+
+stack: python-django
+modules: [accounts, fcs_parser, analytics, utils]
+
+docs:
+  path: ../pandora-docs/prd        # PRDs live in the private sibling repo
+  adr_path: docs/adr               # domain ADRs, in-repo
+  private_docs: ../pandora-docs/adr/backend  # sensitive ADRs
+  id_prefixes: [BE]
+
+# black <touched files> is also part of verification (official
+# formatter, per AGENTS.md) — kept out of the list since it takes args.
+verify: [python manage.py test, python manage.py check, bash scripts/gates.sh]
+
+packs:
+  gates: true
+  spec-workflow: true
+  tracking: true
+  metrics: true
+
+tracking:
+  backend: trello
+  private_config: ../pandora-docs/tracking/pandora-board.yml
+
+gates:
+  script: scripts/gates.sh
+  baseline: core/architecture_baseline.txt
+
+metrics:
+  dir: docs/agent-metrics
+
+harnesses:
+  native: true          # .agents/skills discovered natively (Devin CLI)
+  adapters: []
+
+guardrails:
+  prompt_scope_hook: false
