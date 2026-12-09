@@ -25,6 +25,7 @@ from fcs_parser.services.compensation import (
     apply_compensation,
 )
 from analytics.permissions import gates_visible_to, require_can_edit_gate
+from analytics.services.gates import delete_gate
 from analytics.serializers import ApplyGateSerializer
 from analytics.gate_scope import (
     PROPAGATING_SCOPES,
@@ -240,27 +241,7 @@ class UpdateGateView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_destroy(self, instance):
         require_can_edit_gate(self.request.user, instance)
-        snapshots = gate_subtree_snapshots(instance)
-        record_revision(
-            experiment=instance.file_data.experiment,
-            action=AnalysisRevision.ACTION_DELETE,
-            target_type=AnalysisRevision.TARGET_GATE,
-            target_id=instance.id,
-            user=self.request.user,
-            payload_before={"gates": snapshots},
-            affected_ids=[int(gid) for gid in snapshots],
-            branch=instance.branch_id,
-            summary=(
-                f'excluiu o gate "{instance.name}" em '
-                f"{instance.file_data.file_name}"
-                + (
-                    f" ({len(snapshots) - 1} sub-gate(s) junto)"
-                    if len(snapshots) > 1
-                    else ""
-                )
-            ),
-        )
-        instance.delete()
+        delete_gate(self.request.user, instance)
 
     @extend_schema(request=GateUpdateSerializer, responses=GateSerializer)
     def patch(self, request, *args, **kwargs):

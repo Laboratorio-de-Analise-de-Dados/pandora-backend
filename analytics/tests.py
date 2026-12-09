@@ -2,6 +2,7 @@ import threading
 from datetime import timedelta
 from io import StringIO
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -437,6 +438,38 @@ class GateScopeTestCase(GateFixtureMixin, TestCase):
         self.assertEqual(res.status_code, 404)
         self.copy_b.refresh_from_db()
         self.assertEqual(self.copy_b.name, "P1")
+
+
+class GateDeleteUnitTestCase(GateFixtureMixin, TestCase):
+    """BE-53: DELETE unitário de gate — revisão e densidade (ADR-0034)."""
+
+    def test_delete_registra_revisao_e_invalida_densidade(self):
+        with patch("utils.density.invalidate_density") as invalidate:
+            res = self.client.delete(f"/analytics/gate/{self.source.id}")
+
+        self.assertEqual(res.status_code, 204)
+        self.assertFalse(GateModel.objects.filter(id=self.source.id).exists())
+        self.assertFalse(GateModel.objects.filter(id=self.child.id).exists())
+        invalidate.assert_called_once_with(self.file_a.id)
+
+        revision = AnalysisRevision.objects.get(
+            action=AnalysisRevision.ACTION_DELETE
+        )
+        self.assertEqual(revision.target_id, self.source.id)
+        self.assertIn(str(self.source.id), revision.payload_before["gates"])
+        self.assertIn(str(self.child.id), revision.payload_before["gates"])
+
+    def test_delete_atomico_falha_no_delete_reverte_revisao(self):
+        with patch.object(GateModel, "delete", side_effect=Exception("boom")):
+            with self.assertRaises(Exception):
+                self.client.delete(f"/analytics/gate/{self.source.id}")
+
+        self.assertTrue(GateModel.objects.filter(id=self.source.id).exists())
+        self.assertFalse(
+            AnalysisRevision.objects.filter(
+                action=AnalysisRevision.ACTION_DELETE
+            ).exists()
+        )
 
 
 class GateSubsampleScopeTestCase(GateFixtureMixin, TestCase):
