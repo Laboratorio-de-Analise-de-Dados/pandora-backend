@@ -8,7 +8,10 @@ análise, compensação e a fila de jobs do Juvia.
 - `GateModel` — gate sobre uma amostra (`file_data`); `copied_from` é a
   linhagem que liga a família de cópias propagadas (ADR-0003); nomes são
   hierárquicos (ADR-0007); `branch` ancora a linha de análise. Delete é
-  sempre soft.
+  **hard delete** (objeto de árvore de análise — exceção ao ADR-0005,
+  ADR-0034): só acontece em `services/gates.py`, precedido de snapshot
+  de subárvore em `AnalysisRevision` na mesma transação e seguido de
+  `invalidate_density`.
 - `AnalysisRevision` (+`AnalysisResult`) — histórico **append-only**
   (ADR-0008): cada operação grava revisão; revert é revisão nova, nunca
   update/delete.
@@ -53,8 +56,9 @@ análise, compensação e a fila de jobs do Juvia.
   `calculate_cytometry_metrics`, `recalculate_gate_analysis`.
 - Density/heatmap 2D vem de `utils/density.py` — cache quente
   versionado por `file_data` (`invalidate_density` ao mudar dados).
-- Services: `branches.py`, `figures.py`, `jobs.py`. Management command
-  `cleanup_analysis_jobs`.
+- Services: `branches.py`, `figures.py`, `jobs.py`, `gates.py`
+  (exclusão de gates — único ponto de delete via API). Management
+  command `cleanup_analysis_jobs`.
 
 ## ADRs relevantes
 
@@ -69,11 +73,5 @@ análise, compensação e a fila de jobs do Juvia.
 - `docs/adr/0020` — branches como cópias materializadas
 - `docs/adr/0029` — figuras persistidas (estacionado)
 - `docs/adr/0030` — preview ad-hoc (servidor computa, cliente renderiza)
+- `docs/adr/0034` — gates: hard delete com snapshot append-only
 - `pandora-docs/adr/backend/0027` — advisory lock para claim de job
-
-## Dívidas do módulo
-
-- `DeleteGateBatchView.post` e `UpdateGateView.perform_destroy` com
-  `.delete()` — congelados no baseline de arquitetura (ARCH003,
-  ADR-0033): as chamadas implementam soft delete/remoção de vínculo, mas
-  o padrão a revisar é deletar em view.

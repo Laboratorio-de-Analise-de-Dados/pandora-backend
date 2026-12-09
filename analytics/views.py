@@ -25,7 +25,7 @@ from fcs_parser.services.compensation import (
     apply_compensation,
 )
 from analytics.permissions import gates_visible_to, require_can_edit_gate
-from analytics.services.gates import delete_gate
+from analytics.services.gates import delete_gate, delete_gates_batch
 from analytics.serializers import ApplyGateSerializer
 from analytics.gate_scope import (
     PROPAGATING_SCOPES,
@@ -819,91 +819,15 @@ class DeleteGateBatchView(APIView):
         for gate in source_gates:
             require_can_edit_gate(request.user, gate)
 
-        targets = {}
-        for gate in source_gates:
-            scope = effective_scope(data["scope"], gate.file_data)
-            if scope in PROPAGATING_SCOPES:
-                scoped = gates_in_experiment_scope(
-                    gate,
-                    target_file_data_ids=data["target_file_data_ids"],
-                    include_source=data["include_source"],
-                    scope=scope,
-                )
-                for copy in scoped:
-                    targets[copy.id] = copy
-                if data["include_source"]:
-                    targets[gate.id] = gate
-            else:
-                targets[gate.id] = gate
-
-        if not targets:
-            return Response(
-                {"deleted": 0, "details": []},
-                status=status.HTTP_200_OK,
-            )
-
-        # A FK `parent` é CASCADE: apagar um gate leva os sub-gates junto. Sem
-        # `recursive` a operação é recusada para o usuário não perder a árvore
-        # abaixo sem ter escolhido isso.
-        if not data["recursive"]:
-            with_children = GateModel.objects.filter(
-                parent_id__in=list(targets.keys())
-            ).exclude(id__in=list(targets.keys()))
-            if with_children.exists():
-                return Response(
-                    {
-                        "detail": (
-                            "Os gates selecionados possuem sub-gates. Reenvie com "
-                            '"recursive": true para excluir a árvore inteira.'
-                        )
-                    },
-                    status=status.HTTP_409_CONFLICT,
-                )
-
-        per_file = {}
-        for gate in targets.values():
-            per_file[gate.file_data_id] = per_file.get(gate.file_data_id, 0) + 1
-
-        # BE-08: snapshot de cada alvo + subárvore antes do delete — a CASCADE
-        # de `parent` leva os filhos junto e é o que viabiliza o revert.
-        snapshots = {}
-        for gate in targets.values():
-            for gid, snap in gate_subtree_snapshots(gate).items():
-                snapshots.setdefault(gid, snap)
-
-        with transaction.atomic():
-            deleted, _ = GateModel.objects.filter(id__in=list(targets.keys())).delete()
-            record_revision(
-                experiment=source_gates[0].file_data.experiment,
-                action=AnalysisRevision.ACTION_DELETE,
-                target_type=AnalysisRevision.TARGET_GATE,
-                target_id=source_gates[0].id,
-                user=request.user,
-                scope=data["scope"],
-                payload_before={"gates": snapshots},
-                affected_ids=[int(gid) for gid in snapshots],
-                branch=source_gates[0].branch_id,
-                summary=(
-                    f"excluiu {deleted} gate(s)"
-                    + (f" (escopo {data['scope']})" if data["scope"] != "file" else "")
-                ),
-            )
-
-        from utils.density import invalidate_density
-
-        for file_data_id in per_file:
-            invalidate_density(file_data_id)
-
-        return Response(
-            {
-                "deleted": deleted,
-                "details": [
-                    {"file_data_id": fd_id, "gates_deleted": count}
-                    for fd_id, count in per_file.items()
-                ],
-            },
-            status=status.HTTP_200_OK,
+        result = delete_gates_batch(
+            request.user,
+            source_gates,
+            scope=data["scope"],
+            target_file_data_ids=data["target_file_data_ids"],
+            include_source=data["include_source"],
+            recursive=data["recursive"],
         )
+        return Response(result, status=status.HTTP_200_OK)
 
 
 def _apply_conflicts(ordered_gates, target_file_data_ids, branch_id=None):

@@ -54,9 +54,3 @@ identidades sociais.
 - `pandora-docs/adr/backend/0010` — convites sem link, aceite autenticado
 - `pandora-docs/adr/backend/0025` — identidade multi-provider (SocialAccount)
 - `pandora-docs/adr/backend/0026` — organização não deriva de domínio de e-mail
-
-## Dívidas do módulo
-
-- `CustomTokenObtainPairView` sem `permission_classes` explícito —
-  congelado no baseline de arquitetura (ARCH001, ADR-0033); o endpoint
-  é público por natureza, mas a permissão deve ser declarada quando tocar.

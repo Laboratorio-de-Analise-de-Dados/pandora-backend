@@ -93,8 +93,6 @@ id passa por queryset escopada (ADR-0014).
 
 ## Dívidas do módulo
 
-- Validação manual de campo restante em `FileSubsampleView` — migrar
-  para serializer quando tocar (ADR-0009).
 - Processamento pesado roda na request; se passar a doer (timeout de
   upload/parse grande), a conversa é ADR novo, não workaround em view.
 - Fluxo de reupload do mesmo arquivo (reativar × sobrescrever × criar

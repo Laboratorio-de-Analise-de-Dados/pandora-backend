@@ -157,6 +157,24 @@ class GateScopeTestCase(GateFixtureMixin, TestCase):
         self.assertEqual(res.status_code, 404)
         self.assertTrue(GateModel.objects.filter(id=self.source.id).exists())
 
+    def test_delete_batch_invalida_densidade_por_amostra_e_grava_uma_revisao(self):
+        with patch("utils.density.invalidate_density") as invalidate:
+            res = self._delete_batch(
+                source_gate_ids=[self.source.id], scope="experiment"
+            )
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            {call.args[0] for call in invalidate.call_args_list},
+            {self.file_b.id, self.file_c.id},
+        )
+        self.assertEqual(
+            AnalysisRevision.objects.filter(
+                action=AnalysisRevision.ACTION_DELETE
+            ).count(),
+            1,
+        )
+
     def test_patch_file_scope_does_not_propagate(self):
         res = self._patch_gate(self.source, name="CD4+", color="#ff0000")
 
@@ -452,9 +470,7 @@ class GateDeleteUnitTestCase(GateFixtureMixin, TestCase):
         self.assertFalse(GateModel.objects.filter(id=self.child.id).exists())
         invalidate.assert_called_once_with(self.file_a.id)
 
-        revision = AnalysisRevision.objects.get(
-            action=AnalysisRevision.ACTION_DELETE
-        )
+        revision = AnalysisRevision.objects.get(action=AnalysisRevision.ACTION_DELETE)
         self.assertEqual(revision.target_id, self.source.id)
         self.assertIn(str(self.source.id), revision.payload_before["gates"])
         self.assertIn(str(self.child.id), revision.payload_before["gates"])

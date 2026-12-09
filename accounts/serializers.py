@@ -319,16 +319,11 @@ class InviteCreateSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         organization_id = validated_data.get("organization_id")
-        role_name = validated_data.get("role") or Role.MEMBER
+        role = validated_data.get("role") or get_or_create_default_roles()[Role.MEMBER]
 
         organization = Organization.objects.filter(id=organization_id).first()
         if not organization:
             raise serializers.ValidationError({"organization": "Organização inválida."})
-
-        roles = get_or_create_default_roles()
-        role = roles.get(role_name)
-        if not role:
-            raise serializers.ValidationError({"role": "Role inválida."})
 
         if Invite.objects.filter(
             email=validated_data["email"],

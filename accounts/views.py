@@ -257,10 +257,7 @@ class InviteListCreateView(SerializerByMethodMixin, generics.ListCreateAPIView):
         return Invite.objects.filter(organization_id=org_id)
 
     def perform_create(self, serializer):
-        org_id = self.kwargs["organization_id"]
-        return serializer.save(
-            organization_id=org_id, role=self.request.data.get("role", Role.MEMBER)
-        )
+        return serializer.save(organization_id=self.kwargs["organization_id"])
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)

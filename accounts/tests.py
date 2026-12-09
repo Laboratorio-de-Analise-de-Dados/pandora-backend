@@ -281,6 +281,56 @@ class InviteEmailTests(TestCase):
         self.assertNotIn("token-secreto", body)
 
 
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    FRONTEND_URL="https://app.example.com",
+    DEFAULT_FROM_EMAIL="no-reply@example.com",
+)
+class InviteCreateRoleTests(APITestCase):
+    """BE-53: `role` do convite é resolvida no serializer, não na view."""
+
+    def setUp(self):
+        self.roles = get_or_create_default_roles()
+        self.organization = Organization.objects.create(name="Lab A", org_type="lab")
+        self.owner = User.objects.create_user(
+            username="owner", email="owner@example.com", password="pass12345"
+        )
+        Membership.objects.create(
+            user=self.owner,
+            organization=self.organization,
+            role=self.roles[Role.ORG_ADMIN],
+            status="active",
+        )
+        self.client.force_authenticate(user=self.owner)
+        self.url = reverse(
+            "invite_list_create", kwargs={"organization_id": self.organization.id}
+        )
+
+    def test_sem_role_aplica_member(self):
+        res = self.client.post(self.url, {"email": "novo@example.com"})
+
+        self.assertEqual(res.status_code, 201)
+        invite = Invite.objects.get(email="novo@example.com")
+        self.assertEqual(invite.role.name, Role.MEMBER)
+
+    def test_role_valida_aplica_papel(self):
+        res = self.client.post(
+            self.url, {"email": "admin@example.com", "role": Role.ORG_ADMIN}
+        )
+
+        self.assertEqual(res.status_code, 201)
+        invite = Invite.objects.get(email="admin@example.com")
+        self.assertEqual(invite.role.name, Role.ORG_ADMIN)
+
+    def test_role_invalida_400_do_serializer(self):
+        res = self.client.post(
+            self.url, {"email": "x@example.com", "role": "nao-existe"}
+        )
+
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(Invite.objects.filter(email="x@example.com").exists())
+
+
 class ResolveMicrosoftEmailTests(SimpleTestCase):
     def test_prefers_graph_mail(self):
         profile = {"mail": "user@org.com", "userPrincipalName": "u@t.onmicrosoft.com"}
