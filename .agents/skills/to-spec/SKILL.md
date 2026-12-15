@@ -21,12 +21,18 @@ patient/user data, deploy pipeline) → `../pandora-docs/adr/backend` when set.
 Spec ID prefixes from ``BE`` — if empty, use a plain
 sequential or the repo's own scheme.
 
-## Step 1 — Separate spec from ADR
+## Step 1 — Separate spec, PRD and ADR (ADR-0006)
 
-- What the delivery **does** → spec doc (one per repo touched).
-- The **why** of an architectural decision made in the grilling → ADR.
-- A decision recorded in the context that exists only as "rationale" →
-  extracting it to an ADR is part of the delivery.
+- What the delivery **does** (implementable contract) → spec doc (one
+  per repo touched, in `../pandora-docs/prd`).
+- The **product why** (business/user rationale) → PRD (when the repo
+  keeps PRDs separate from specs; otherwise recorded in the spec's
+  Problem/Context section).
+- The **architecture why** (technical trade-offs and constraints) → ADR
+  (`docs/adr` or `../pandora-docs/adr/backend` when sensitive).
+- A decision recorded in the context (or found as a code comment /
+  docstring) that exists only as "rationale" → extracting it to a PRD or
+  ADR is part of the delivery; never leave justifications in code.
 - Open decisions in the context: if they block the spec, stop and
   resolve with the user; if they're refinement, record as "open" in
   the spec.

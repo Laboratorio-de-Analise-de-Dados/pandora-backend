@@ -29,7 +29,9 @@ Read the spec and derive the implementation plan:
 - Order by dependency (model → service → view → contract; types →
   utils → hook → component).
 - Each task: verb + target file + what changes + associated test
-  (TDD: the test comes before the code in the same task).
+  (TDD: the test comes before the code in the same task — for a
+  refactor, the first task is the characterization test that pins the
+  current behavior, and only then the refactor task).
 - Tasks map to the spec's "Files to touch" — if the breakdown reveals
   an unlisted file, the spec is incomplete: go back and update it.
 - Mark blocking vs. parallelizable (useful for cross-repo pairs).

@@ -32,10 +32,19 @@ operational reference — this skill is the execution checklist on top.
 
 ## 2. TDD — mandatory cycle
 
-1. **Write the failing test first**: a spec acceptance criterion becomes
-   a test in the repo's test location/convention. A reported bug → a
-   test that reproduces it before the patch.
-2. Run it and watch it fail.
+Applies to every code change — creation **and** refactor. If
+`.scratch/tasks-<slug>.md` pairs code tasks with no test task, the plan
+is incomplete: add the test tasks before touching code.
+
+1. **Write the failing (or pinning) test first**: a spec acceptance
+   criterion becomes a test in the repo's test location/convention. A
+   reported bug → a test that reproduces it before the patch. A
+   refactor → a characterization test that pins the *current* behavior
+   before the code is touched — the test is what proves the refactor
+   preserved the contract, and the gates re-measure touched code as
+   new: the legacy baseline only covers what the diff didn't touch.
+2. Run it and watch it fail (or pass, for a characterization test —
+   that green is the contract you're preserving).
 3. Implement the minimum to go green; run the test again.
 4. Refactor with the test green; run the touched module's suite.
 5. Touched permissions, migrations, gates/statistics or an API contract
@@ -43,9 +52,17 @@ operational reference — this skill is the execution checklist on top.
 
 ## 3. Quality gates — run before calling it done
 
-Run the repo's verification commands from `python manage.py test`, `python manage.py check`, `bash scripts/gates.sh` in
-`.agents/config.yml`, plus `scripts/gates.sh` when the gates pack is
-installed. A "done" task without green verification is not done.
+- Run the repo's verification commands from `python manage.py test`, `python manage.py check`, `bash scripts/gates.sh` in
+  `.agents/config.yml`, plus `scripts/gates.sh` when the gates pack is
+  installed.
+- When diff-scoped prose/structure gates are installed
+  (`scripts/diff_checks.py` or the repo's hard check channel), run them
+  before delivery (`--mode hard`, or `--staged --preset pre-commit` on
+  staged changes): no loose comments, no detached docstrings/JSDoc,
+  docstrings/JSDoc document contract only (never *how* or *why* — move
+  product decisions to PRD and technical decisions to ADR), complexity
+  ≤ `gates.complexity_max`, and nesting ≤ `gates.max_nesting`.
+- A "done" task without green verification is not done.
 
 ## 4. Delivery
 
