@@ -1,7 +1,9 @@
 """Gera relatório HTML das violações de arquitetura (BE-51, ADR-0033).
 
 `python manage.py architecture_report` → `architecture_report.html` na
-raiz do repo (gitignored); `--open` abre no browser.
+raiz do repo (gitignored); `--open` abre no browser. Roda com
+`requires_system_checks = []` mesmo havendo violações novas — é
+justamente pra inspecioná-las.
 """
 
 import webbrowser
@@ -14,7 +16,6 @@ from core.report import build_report
 
 class Command(BaseCommand):
     help = "Gera relatório HTML das violações dos gates de arquitetura."
-    # Roda mesmo com violações novas — é justamente pra inspecioná-las.
     requires_system_checks = []
 
     def add_arguments(self, parser):

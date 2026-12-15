@@ -18,11 +18,13 @@ from .checks import RULES, load_baseline, scan_codebase
 
 @dataclass(frozen=True)
 class Row:
+    """Linha do relatório; `status` é "nova" | "congelada" (vs. baseline)."""
+
     rule: str
     path: str
     qualname: str
     lineno: int
-    status: str  # "nova" | "congelada"
+    status: str
     snippet: str
     rule_msg: str
 

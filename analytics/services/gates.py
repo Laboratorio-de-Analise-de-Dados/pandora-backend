@@ -69,9 +69,10 @@ def _batch_targets(source_gates, *, scope, target_file_data_ids, include_source)
 
 
 def _assert_recursive_delete(targets, recursive):
-    # A FK `parent` é CASCADE: apagar um gate leva os sub-gates junto. Sem
-    # `recursive` a operação é recusada para o usuário não perder a árvore
-    # abaixo sem ter escolhido isso.
+    """Recusa o delete sem `recursive` quando algum alvo tem sub-gates fora
+    da seleção — a FK `parent` é CASCADE e a árvore iria junto sem o
+    usuário ter escolhido isso.
+    """
     if recursive:
         return
     with_children = (
@@ -87,13 +88,13 @@ def _assert_recursive_delete(targets, recursive):
 
 
 def _delete_targets(user, source_gate, targets, scope):
-    """Delete atômico + revisão com snapshot; devolve (deleted, per_file)."""
+    """Delete atômico + revisão com o snapshot de cada alvo e subárvore
+    (é nele que o revert se apoia — ADR-0034); devolve (deleted, per_file).
+    """
     per_file = {}
     for gate in targets.values():
         per_file[gate.file_data_id] = per_file.get(gate.file_data_id, 0) + 1
 
-    # BE-08: snapshot de cada alvo + subárvore antes do delete — a CASCADE
-    # de `parent` leva os filhos junto e é o que viabiliza o revert.
     snapshots = {}
     for gate in targets.values():
         for gid, snap in gate_subtree_snapshots(gate).items():

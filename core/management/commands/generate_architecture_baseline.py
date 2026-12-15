@@ -2,7 +2,8 @@
 
 Uso legítimo: congelar dívida já revisada. Regerar para esconder
 violação nova é anti-padrão — o diff do baseline é revisado em PR
-(ADR-0033).
+(ADR-0033). Roda com `requires_system_checks = []`: sem o baseline o
+próprio check falha, então o comando precisa rodar antes dele.
 """
 
 from django.core.management.base import BaseCommand
@@ -20,7 +21,6 @@ HEADER = """\
 
 class Command(BaseCommand):
     help = "Regera o baseline dos checks de arquitetura (tag `architecture`)."
-    # Sem o baseline o próprio check falha — o comando precisa rodar antes.
     requires_system_checks = []
 
     def handle(self, *args, **options):
