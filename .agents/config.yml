@@ -34,6 +34,18 @@ tracking:
 gates:
   script: scripts/gates.sh
   baseline: core/architecture_baseline.txt
+  coverage_min: 80                # cobertura unitária do diff — piso; ratchet só sobe
+  complexity_max: 10
+  max_nesting: 4
+  # sem `data`: payload legítimo em serializers/DRF (SPEC-004)
+  naming_blocklist: [info, temp, tmp, aux, obj, res, result2, misc, common, helper, handler]
+  comment_scan: true
+  pragma_allowlist: []
+  docstring_prose_warn: true
+  docstring_max_prose_lines: 6
+  test_first: true
+  # core/ incluído — código de gate também é test-first; pandora/ (settings) fora
+  code_dirs: [accounts, fcs_parser, analytics, utils, core]
 
 metrics:
   dir: docs/agent-metrics

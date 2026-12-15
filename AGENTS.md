@@ -74,7 +74,7 @@ arquivos daquele diretório:
 | `fcs_parser/` | Upload chunked, parsing FCS, FileData/Parquet/ZIP, subsamples, storage | [fcs_parser/AGENTS.md](fcs_parser/AGENTS.md) |
 | `analytics/` | Gates, estatísticas, density/heatmap, propagação, rotas `/internal/` | [analytics/AGENTS.md](analytics/AGENTS.md) |
 | `utils/` | Pacote compartilhado (density, internal_auth, validators, mixins) | [utils/AGENTS.md](utils/AGENTS.md) |
-| `core/` | Checks de arquitetura AST + baseline + relatório (ADR-0033) | — |
+| `core/` | Checks de arquitetura AST + baseline + relatório + diff-checks zero-new (ADR-0033/0036) | [core/AGENTS.md](core/AGENTS.md) |
 | `pandora/` | Projeto Django (settings, urls raiz, wsgi/asgi) | — |
 
 - Lógica de negócio → `services/` do app (nunca na view).
@@ -105,6 +105,18 @@ arquivos daquele diretório:
   banco grava UTC e a API emite ISO-8601 `Z`; a conversão para o fuso do
   usuário é responsabilidade do front. Não mude `TIME_ZONE` nem emita
   datetime naive/formatado em resposta.
+- **Cada informação mora num lugar só — taxonomia 4-vias** — código =
+  *how* (nomes carregam a semântica: se um humano precisa de comentário
+  pra entender o que uma função/argumento faz ou quando dispara, o nome
+  está errado — corrija o nome); docstring = contrato (*what*: args,
+  retorno, tipos, quirks de lib externa — nunca *why* nem *how*);
+  PRD = *why* de produto; ADR = *why* de arquitetura. O remédio é
+  semântica, não fragmentação: não quebre um loop claro em helpers pra
+  fugir de nomear; extraia só quando o bloco é complexo de verdade.
+- **Comentário solto não existe** — se é só pra explicar ou justificar,
+  ou o nome basta ou a informação pertence a outra camada da taxonomia.
+  Comentário que carrega uma decisão técnica vai pro ADR antes de ser
+  apagado, nunca descartado sem registro.
 
 ## Regras duras
 
@@ -113,6 +125,11 @@ arquivos daquele diretório:
   em permissão, migration, gate/estatística ou contrato de API → o teste
   de regressão faz parte da entrega, não é opcional. Bug que chegou a
   produção vira teste novo + correção, nunca só o patch.
+- **Test-first vale pra criação e refactor** — refactor começa fixando o
+  comportamento atual num teste de caracterização, antes de tocar o
+  código: é ele que prova que o contrato foi preservado. Código tocado
+  pelo diff é medido como novo pelos gates de arquitetura (ADR-0033) — a
+  baseline congela só o que o diff não tocou.
 - **A API nunca deleta** — soft delete (`active=false`) sempre (ADR-0001/0005).
 - Nunca commitar `.env`, `uploads/`, `staticfiles/`, `db.sqlite3` ou
   credenciais (o `.gitignore` já cobre).

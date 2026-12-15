@@ -11,6 +11,8 @@
 #      pelo diff (radon; merge-base → worktree, inclui mudanças locais)
 #   3. scan de segredos nas linhas adicionadas pelo diff com arquivo:linha
 #      reais (idem)
+#   4. diff-checks canal warn (naming blocklist + prosa why/how em
+#      docstring) — o canal hard mora no `manage.py check` (ADR-0036)
 #
 # Uso:
 #   scripts/gates.sh                        # usa coverage.xml se existir
@@ -56,7 +58,7 @@ else
     warn "base ref não encontrada (origin/main/main) — gates de diff pulados"
 fi
 
-echo "=== Gate 1/3: coverage do diff (>= 80% vs ${BASE_REF:-?}) ==="
+echo "=== Gate 1/4: coverage do diff (>= 80% vs ${BASE_REF:-?}) ==="
 if [ "${GATES_RUN_COVERAGE:-0}" = "1" ]; then
     echo "rodando suíte sob coverage (GATES_RUN_COVERAGE=1)..."
     coverage run manage.py test --noinput && coverage xml
@@ -72,7 +74,7 @@ elif [ ! -f coverage.xml ]; then
 fi
 
 echo ""
-echo "=== Gate 2/3: complexidade (CC <= 10 / grade B) nas funções alteradas ==="
+echo "=== Gate 2/4: complexidade (CC <= 10 / grade B) nas funções alteradas ==="
 if [ -n "$CHANGED_PY" ]; then
     # Mede apenas funções/métodos cujas linhas tocam o diff (evita falso
     # positivo de funções legadas intocadas em arquivos grandes).
@@ -144,7 +146,7 @@ else
 fi
 
 echo ""
-echo "=== Gate 3/3: scan de segredos no diff ==="
+echo "=== Gate 3/4: scan de segredos no diff ==="
 if [ -n "$MERGE_BASE" ]; then
     if ! "$PYTHON_BIN" - "$MERGE_BASE" <<'PY'
 import re
@@ -201,6 +203,16 @@ PY
     then
         warn "padrão(ões) de segredo no diff — confira se não é credencial real"
     fi
+fi
+
+echo ""
+echo "=== Gate 4/4: diff-checks canal warn (naming, prosa em docstring) ==="
+if [ -n "$BASE_REF" ]; then
+    if ! "$PYTHON_BIN" scripts/diff_checks.py --mode warn; then
+        warn "diff-checks warn reportou achados (naming/docstring-prose)"
+    fi
+else
+    echo "sem base ref — diff-checks warn pulado"
 fi
 
 echo ""

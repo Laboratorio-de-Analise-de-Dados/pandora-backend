@@ -8,6 +8,10 @@ Regras AST sobre `views*.py` e `serializers.py` dos apps do projeto:
 - ARCH003 — `.delete()` fora de services/admin — a API nunca deleta,
   soft delete `active=False` (ADR-0001/0005)
 
+Bases fora do escopo do AST (utils/, libs) podem ser declaradas
+confiáveis em `TRUSTED_PERMISSION_BASES` — herdar delas satisfaz
+ARCH001.
+
 A dívida legada fica congelada em `architecture_baseline.txt`
 (`relpath|qualname|RULE` por linha); o check falha só em violação nova.
 Regenerar: `python manage.py generate_architecture_baseline` — regerar o
@@ -15,6 +19,10 @@ baseline escondendo violação nova é anti-padrão (ver ADR-0033).
 """
 
 import ast
+import importlib.util
+import re
+import subprocess
+import sys
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,8 +35,6 @@ TAG = "architecture"
 
 SERIALIZER_FILE = "serializers.py"
 
-# Bases fora do escopo do AST (utils/, libs) que já declaram
-# `permission_classes` na própria classe — herdar delas satisfaz ARCH001.
 TRUSTED_PERMISSION_BASES = frozenset({"InternalServiceView"})
 
 RULES = {
@@ -150,19 +156,26 @@ def _has_objects_receiver(call):
 
 
 class _Scanner(ast.NodeVisitor):
+    """Coleta ClassDefs e chamadas que violam regras ao visitar o arquivo.
+
+    `class_nodes`: nome → (ClassDef, qualname), para resolver cadeias de
+    herança dentro do arquivo; `rule_hits`: (rule, qualname, lineno) das
+    chamadas flagradas.
+    """
+
     def __init__(self, is_view_file, relpath):
         self.is_view_file = is_view_file
         self.relpath = relpath
         self.scope = []
-        self.classes = {}  # nome -> (ClassDef, qualname)
-        self.calls = []  # (rule, qualname, lineno)
+        self.class_nodes = {}
+        self.rule_hits = []
 
     @property
     def qualname(self):
         return ".".join(self.scope) or "<module>"
 
     def visit_ClassDef(self, node):
-        self.classes[node.name] = (
+        self.class_nodes[node.name] = (
             node,
             self.qualname + "." + node.name if self.scope else node.name,
         )
@@ -175,7 +188,7 @@ class _Scanner(ast.NodeVisitor):
         if self.is_view_file:
             decs = {_decorator_name(d) for d in node.decorator_list}
             if "api_view" in decs and "permission_classes" not in decs:
-                self.calls.append(("ARCH001", self.qualname, node.lineno))
+                self.rule_hits.append(("ARCH001", self.qualname, node.lineno))
         self.generic_visit(node)
         self.scope.pop()
 
@@ -186,11 +199,11 @@ class _Scanner(ast.NodeVisitor):
         func = node.func
         if isinstance(func, ast.Attribute):
             if func.attr == "delete":
-                self.calls.append(("ARCH003", self.qualname, node.lineno))
+                self.rule_hits.append(("ARCH003", self.qualname, node.lineno))
             elif (
                 func.attr == "get" and self.is_view_file and _has_objects_receiver(node)
             ):
-                self.calls.append(("ARCH002", self.qualname, node.lineno))
+                self.rule_hits.append(("ARCH002", self.qualname, node.lineno))
         self.generic_visit(node)
 
 
@@ -214,11 +227,11 @@ def scan_file(path):
 
     violations = [
         Violation(rule, scanner.relpath, qualname, lineno)
-        for rule, qualname, lineno in scanner.calls
+        for rule, qualname, lineno in scanner.rule_hits
     ]
-    for cls, qualname in scanner.classes.values():
-        if _is_view(cls, scanner.classes) and not _permission_chain_ok(
-            cls, scanner.classes
+    for cls, qualname in scanner.class_nodes.values():
+        if _is_view(cls, scanner.class_nodes) and not _permission_chain_ok(
+            cls, scanner.class_nodes
         ):
             violations.append(
                 Violation("ARCH001", scanner.relpath, qualname, cls.lineno)
@@ -302,3 +315,84 @@ def architecture_checks(app_configs, **kwargs):
     return [v.check_error() for v in new_violations] + stale_baseline_warnings(
         stale_entries
     )
+
+
+DIFF_CHECKS_SCRIPT = "scripts/diff_checks.py"
+
+DIFF_FAIL_LINE = re.compile(
+    r"^\[FAIL\] \((?P<rule>[^)]+)\) (?P<path>.+?):(?P<line>\d+): (?P<message>.*)$"
+)
+
+
+def _load_diff_checks_module():
+    """Importa o script vendored como módulo (`scripts/` não é package)."""
+    spec = importlib.util.spec_from_file_location(
+        "diff_checks", Path(settings.BASE_DIR) / DIFF_CHECKS_SCRIPT
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def diff_base_ref(env=None, ref_exists=None):
+    """Base ref dos diff-checks na ordem do script; None sem .git/remoto.
+
+    `manage.py check` roda onde não existe `.git` (Dockerfile, produção) —
+    None aqui significa "não há diff para medir" e o check vira no-op.
+    """
+    module = _load_diff_checks_module()
+    exists = ref_exists or (
+        lambda ref: module.git_ref_exists(ref, cwd=str(settings.BASE_DIR))
+    )
+    return module.resolve_base_ref(env=env, ref_exists=exists)
+
+
+def parse_diff_failures(output):
+    """Linhas `[FAIL]` do `--mode hard` → `Error` com arquivo:linha + regra."""
+    errors = []
+    for line in output.splitlines():
+        match = DIFF_FAIL_LINE.match(line)
+        if match:
+            errors.append(
+                Error(
+                    f"{match['path']}:{match['line']}: {match['message']}",
+                    hint="Regras de prosa/estrutura medidas só nas linhas + do "
+                    "diff (ADR-0036; convenções no AGENTS.md).",
+                    obj=match["rule"],
+                    id="core.E004",
+                )
+            )
+    return errors
+
+
+@register(TAG)
+def diff_gate_checks(app_configs, **kwargs):
+    """Zero-new no diff: `scripts/diff_checks.py --mode hard` via subprocess.
+
+    Sai cedo sem base ref (sem `.git` = nada a medir). Exit != 0 sem linha
+    FAIL = script quebrou — vira Warning, nunca derruba o check.
+    """
+    if diff_base_ref() is None:
+        return []
+    completed = subprocess.run(
+        [sys.executable, DIFF_CHECKS_SCRIPT, "--mode", "hard"],
+        cwd=settings.BASE_DIR,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    errors = parse_diff_failures(completed.stdout)
+    if errors:
+        return errors
+    if completed.returncode != 0:
+        return [
+            Warning(
+                f"{DIFF_CHECKS_SCRIPT} saiu com código {completed.returncode} "
+                "sem findings — verifique stderr do subprocess",
+                hint=completed.stderr.strip()[:200],
+                obj="DIFF_CHECKS",
+                id="core.W002",
+            )
+        ]
+    return []
